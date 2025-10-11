@@ -15,11 +15,54 @@ warnings.filterwarnings("ignore", category=NotOpenSSLWarning)
 
 from help_functions import *
 
+# Lightweight in-process caches to avoid repeated HTTP lookups
+_AGENT_NAME_CACHE: dict[str, str] = {}
+_WEAPON_NAME_CACHE: dict[str, str] = {}
+_MAP_NAME_CACHE: dict[str, str] = {}
+
+def _get_agent_name(char_id: str) -> str:
+    if not char_id:
+        return "Unknown"
+    if char_id in _AGENT_NAME_CACHE:
+        return _AGENT_NAME_CACHE[char_id]
+    try:
+        agent_info = get_agent_by_puuid(char_id)
+        name = agent_info.get("data", {}).get("displayName") if agent_info.get("status") == 200 else "Unknown"
+    except Exception:
+        name = "Unknown"
+    _AGENT_NAME_CACHE[char_id] = name
+    return name
+
+def _get_weapon_name(uuid: str) -> str:
+    if not uuid:
+        return "x"
+    if uuid in _WEAPON_NAME_CACHE:
+        return _WEAPON_NAME_CACHE[uuid]
+    try:
+        w_out = get_weapon_by_puuid(uuid)
+        name = w_out.get("data", {}).get("displayName") if w_out.get("status") == 200 else "x"
+    except Exception:
+        name = "x"
+    _WEAPON_NAME_CACHE[uuid] = name
+    return name
+
+def _get_map_name(map_id: str) -> str:
+    if not map_id:
+        return "Unknown Map"
+    if map_id in _MAP_NAME_CACHE:
+        return _MAP_NAME_CACHE[map_id]
+    try:
+        name = get_map_by_id(map_id)
+    except Exception:
+        name = "Unknown Map"
+    _MAP_NAME_CACHE[map_id] = name
+    return name
+
 
 def _summarize_match(match_data: dict, own_tag: str) -> str:
     """Build a short 'TAG vs OPP - Map: MAP - Result: a:b' line."""
     try:
-        map_name = get_map_by_id(match_data["matchInfo"]["mapId"])
+        map_name = _get_map_name(match_data["matchInfo"]["mapId"])
     except Exception:
         map_name = "Unknown map"
 
@@ -59,7 +102,7 @@ def _format_match_banner(data, idx, total):
     match_info = data.get("matchInfo", {}) or {}
     map_id = match_info.get("mapId")
     try:
-        map_name = get_map_by_id(map_id) if map_id else "Unknown Map"
+        map_name = _get_map_name(map_id) if map_id else "Unknown Map"
     except Exception:
         map_name = "Unknown Map"
 
@@ -81,29 +124,31 @@ def _format_match_banner(data, idx, total):
 
     return f"[{idx}/{total}] {teams_txt} — {map_name} ({date_txt})"
 
-def create_excel(list_matches, OUT_FILE="test.xlsx"):
-    """Create an Excel file summarizing player stats from a list of match IDs."""
+def aggregate_players_raw(list_matches: list[str], match_data_cache: dict | None = None) -> tuple[dict, dict]:
+    """Aggregate per-player and per-agent raw counters across match IDs.
+
+    Returns (players, agentDict) where `players` is the structure later used for
+    derived metric computation and `agentDict` maps (puuid, match_id) -> agent name.
+    This function does not compute derived metrics and does not write Excel.
+    """
     if not list_matches:
         raise ValueError("No matches provided for analysis.")
-    
+
     players: dict[str, dict] = {}
     agentDict: dict[tuple[str, str], str] = {}
 
-    fills = [
-        PatternFill(start_color='FF6D6D', end_color='FF6D6D', fill_type='solid'),
-        PatternFill(start_color='FFB7B7', end_color='FFB7B7', fill_type='solid'),
-        PatternFill(start_color='FBFB5B', end_color='FBFB5B', fill_type='solid'),
-        PatternFill(start_color='CCFF99', end_color='CCFF99', fill_type='solid'),
-        PatternFill(start_color='4F9E00', end_color='4F9E00', fill_type='solid'),
-    ]
+    # No styling concerns here; just aggregate raw stats.
 
     total_matches = len(list_matches)
-    print(f"\n=== Starting analysis of {total_matches} match(es) ===")
+    print(f"\n=== Starting aggregation of {total_matches} match(es) ===")
 
     # --- Fetch & aggregate per match ---
     for i, match_id in enumerate(list_matches, start=1):
         try:
-            data = get_match_by_match_id(match_id, "esports")
+            if match_data_cache is not None and match_id in match_data_cache:
+                data = match_data_cache[match_id]
+            else:
+                data = get_match_by_match_id(match_id, "esports")
         except Exception as e:
             print(f"[WARN] Failed to fetch match {match_id}: {e}")
             continue
@@ -174,8 +219,7 @@ def create_excel(list_matches, OUT_FILE="test.xlsx"):
                 # Agent for this match
                 char_id = pl.get("characterId") or ""
                 try:
-                    agent_info = get_agent_by_puuid(char_id) if char_id else {"status": 400}
-                    agent = agent_info["data"]["displayName"] if agent_info.get("status") == 200 else "Unknown"
+                    agent = _get_agent_name(char_id)
                 except Exception:
                     agent = "Unknown"
 
@@ -255,8 +299,7 @@ def create_excel(list_matches, OUT_FILE="test.xlsx"):
 
                     weap_uuid = (pst.get("economy", {}) or {}).get("weapon", "") or ""
                     try:
-                        w_out = get_weapon_by_puuid(weap_uuid) if weap_uuid else {"status": 400}
-                        weapon_name = w_out["data"]["displayName"] if w_out.get("status") == 200 else "x"
+                        weapon_name = _get_weapon_name(weap_uuid)
                     except Exception:
                         weapon_name = "x"
 
@@ -276,8 +319,7 @@ def create_excel(list_matches, OUT_FILE="test.xlsx"):
 
                         if dtype == "weapon" and ditem:
                             try:
-                                wk_out = get_weapon_by_puuid(ditem)
-                                wk_name = wk_out["data"]["displayName"] if wk_out.get("status") == 200 else "x"
+                                wk_name = _get_weapon_name(ditem)
                             except Exception:
                                 wk_name = "x"
 
@@ -350,10 +392,17 @@ def create_excel(list_matches, OUT_FILE="test.xlsx"):
             except Exception as e:
                 print(f"    [WARN] round processing error: {e}")
 
+    return players, agentDict
 
-    print("\n=== Computing derived metrics & writing Excel ===")
 
-    # ---- Derived metrics ----
+def compute_derived_metrics(players: dict) -> dict:
+    """Compute rate/percentage metrics for overall and per-agent, in-place.
+
+    Returns the same players dict for convenience.
+    """
+    print("\n=== Computing derived metrics ===")
+
+
     for pid, P in players.items():
         r = P.get("rounds", 0)
         P["acs"] = safe_div(P.get("acs", 0), r, 0)
@@ -404,7 +453,24 @@ def create_excel(list_matches, OUT_FILE="test.xlsx"):
             A["opUsage%"] = safe_div(op_u_a, rr, 0)
             A["mk%"] = safe_div(A.get("mk", 0), rr, 0)
             A["ace%"] = safe_div(A.get("aces", 0), rr, 0)
-            
+    return players
+
+
+def create_excel(list_matches, OUT_FILE="test.xlsx"):
+    """Create an Excel file summarizing player stats from a list of match IDs."""
+    if not list_matches:
+        raise ValueError("No matches provided for analysis.")
+
+    players, _agentDict = aggregate_players_raw(list_matches)
+    players = compute_derived_metrics(players)
+
+    fills = [
+        PatternFill(start_color='FF6D6D', end_color='FF6D6D', fill_type='solid'),
+        PatternFill(start_color='FFB7B7', end_color='FFB7B7', fill_type='solid'),
+        PatternFill(start_color='FBFB5B', end_color='FBFB5B', fill_type='solid'),
+        PatternFill(start_color='CCFF99', end_color='CCFF99', fill_type='solid'),
+        PatternFill(start_color='4F9E00', end_color='4F9E00', fill_type='solid'),
+    ]
 
     try:
         wb = load_workbook("Book1.xlsx")
@@ -584,3 +650,34 @@ def get_match_start_ms(match_id):
         return int(ms) if isinstance(ms, (int, float)) else 0
     except Exception:
         return 0
+
+def get_match_brief(match_id: str) -> dict:
+    """Return minimal metadata for a match id: start_ms and team tags.
+
+    team tags are inferred from player gameName first token for non-neutral players.
+    """
+    try:
+        data = get_match_by_match_id(match_id, "esports")
+    except Exception:
+        return {"start_ms": 0, "tags": set()}
+
+    # start time
+    mi = (data or {}).get("matchInfo", {}) or {}
+    ms = mi.get("gameStartMillis") or mi.get("gameStartMillisUTC") or 0
+    try:
+        start_ms = int(ms) if isinstance(ms, (int, float)) else 0
+    except Exception:
+        start_ms = 0
+
+    # tags
+    tags = set()
+    try:
+        for p in (data or {}).get("players", []) or []:
+            if p.get("teamId") != "Neutral":
+                g = (p.get("gameName") or "").strip()
+                if g:
+                    tags.add(g.split()[0])
+    except Exception:
+        pass
+
+    return {"start_ms": start_ms, "tags": tags}

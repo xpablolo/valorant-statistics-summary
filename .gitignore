@@ -1,3 +1,7 @@
-csvs
+files
 reports-449323-0e7c6bca0797.json
 settings.json
+web
+test.ipynb
+images
+__pycache__
