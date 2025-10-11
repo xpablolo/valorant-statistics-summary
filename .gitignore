@@ -5,3 +5,5 @@ web
 test.ipynb
 images
 __pycache__
+.gitignore
+.DS_Store
