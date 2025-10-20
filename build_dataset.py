@@ -41,6 +41,8 @@ PLAYER_CHINA_EWC = ["EDG", "TEC", "BLG", "XLG"]
 
 EVENTS = {
     "emea_kickoff": ["EMEA Kickoff", ("2025-01-15", "2025-02-09"), list(PLAYER_SEEDS_EMEA.keys())],
+    "americas_kickoff": ["Americas Kickoff", ("2025-01-16", "2025-02-09"), list(PLAYERS_SEEDS_AMERICAS.keys())],
+    "apac_kickoff": ["Pacific Kickoff", ("2025-01-18", "2025-02-09"), list(PLAYERS_SEEDS_APAC.keys())],
     "emea_stage1": ["EMEA Stage 1", ("2025-03-26", "2025-05-18"), list(PLAYER_SEEDS_EMEA.keys())],
     "ewc_emea_qualifier_playins": ["EWC EMEA Qualifier Playins", ("2025-05-16", "2025-05-20"), ["FUT", "APK", "VIT", "GX", "NAVI", "M8", "KC", "KOI"]],
     "ewc_emea_qualifiers": ["EWC EMEA Qualifiers", ("2025-05-23", "2025-05-25"), ["TL", "FUT", "BBL", "KC"]],
@@ -48,9 +50,9 @@ EVENTS = {
     "masters_toronto": ["Masters Toronto", ("2025-06-07", "2025-06-22"), ["SEN", "MIBR", "BLG", "WOL", "GEN", "PRX", "TH", "TL", "G2", "XLG", "FNC", "RRQ"]],
     "emea_stage2": ["EMEA Stage 2", ("2025-07-16", "2025-08-31"), list(PLAYER_SEEDS_EMEA.keys())],
     "masters_bangkok": ["Masters Bangkok", ("2025-02-20", "2025-03-02"), ["G2", "SEN", "EDG", "TRACE", "VIT", "TL", "DRX", "T1"]],
-    "apac_stage1": ["APAC Stage 1", ("2025-03-22", "2025-05-11"), list(PLAYERS_SEEDS_APAC.keys())],
+    "apac_stage1": ["Pacific Stage 1", ("2025-03-22", "2025-05-11"), list(PLAYERS_SEEDS_APAC.keys())],
     "ewc_apac_qualifier": ["EWC APAC Qualifier", ("2025-05-22", "2025-05-25"), list(PLAYERS_SEEDS_APAC.keys())],
-    "apac_stage2": ["APAC Stage 2", ("2025-07-15", "2025-08-31"), list(PLAYERS_SEEDS_APAC.keys())],
+    "apac_stage2": ["Pacific Stage 2", ("2025-07-15", "2025-08-31"), list(PLAYERS_SEEDS_APAC.keys())],
     "americas_stage1": ["Americas Stage 1", ("2025-03-21", "2025-05-04"), list(PLAYERS_SEEDS_AMERICAS.keys())],
     "ewc_americas_qualifier": ["EWC Americas Qualifier", ("2025-05-17", "2025-05-25"), list(PLAYERS_SEEDS_AMERICAS.keys())],
     "americas_stage2": ["Americas Stage 2", ("2025-07-19", "2025-09-01"), list(PLAYERS_SEEDS_AMERICAS.keys())],
